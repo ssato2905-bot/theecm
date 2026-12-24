@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #1d2b4f 0%, #0b1021 72%);
+      color: #f4f7ff;
+      font-family: "IBM Plex Sans Thai", sans-serif;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .badge {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(11, 16, 33, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      font-size: 13px;
+    }
+    .badge.error {
+      border-color: rgba(255, 120, 120, 0.7);
+      color: #ffd6d6;
+    }
+
+    .card-panel {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      width: min(520px, calc(100% - 28px));
+      padding: 16px 18px;
+      border-radius: 20px;
+      background: rgba(12, 18, 36, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-family: "Prompt", sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    .note-preview {
+      margin: 0 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+      line-height: 1.55;
+      min-height: 44px;
+      white-space: pre-wrap;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+    textarea {
+      flex: 1;
+      resize: none;
+      height: 54px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(6, 10, 22, 0.7);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: #8ab4ff;
+    }
+    button {
+      padding: 0 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #e63946;
+      color: #fff;
+      font-family: "Prompt", sans-serif;
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: #ff4d5a; }
+    button.ghost {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e8eefc;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="badge" id="titleBadge">✦ Merry Christmas ( ˙༥˙ )</div>
+    <div class="badge" id="statusBadge">กำลังโหลดโมเดล...</div>
+  </div>
+
+  <div class="card-panel">
+    <div class="card-header">
+      <div class="card-title">เขียนข้อความอวยพร ♡</div>
+      <button class="ghost" id="clearBtn" type="button" style="height:32px;padding:0 12px;font-size:12px;">ล้าง</button>
+    </div>
+    <p class="note-preview" id="notePreview">ขอให้ปีนี้เป็นปีที่ใจดีกับเธอนะ ✦</p>
+    <div class="controls">
+      <textarea id="noteInput" maxlength="220" placeholder="พิมพ์ข้อความอวยพรคริสต์มาสที่นี่..."></textarea>
+      <button id="saveBtn" type="button">บันทึก</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+    // =========================================================
+    // แก้ 2 ค่านี้ให้ตรงกับไฟล์บน GitHub ของคุณ
+    // =========================================================
+    const GH_USER = 'ชื่อผู้ใช้GitHub';
+    const GH_REPO = 'ชื่อRepo';
+    const GLB_FILE = 'tree.glb'; // เปลี่ยนให้ตรงกับชื่อไฟล์ .glb ใน repo
+
+    // ถ้าเปิดผ่าน GitHub Pages ที่ repo เดียวกัน ใช้ './tree.glb' ได้เลย
+    // หรือใช้ลิงก์เต็ม: `https://${GH_USER}.github.io/${GH_REPO}/${GLB_FILE}`
+    const MODEL_URL = './' + GLB_FILE;
+
+    const statusBadge = document.getElementById('statusBadge');
+    const setStatus = (text, isError = false) => {
+      statusBadge.textContent = text;
+      statusBadge.classList.toggle('error', isError);
+    };
+
+    // ระบบเขียนและบันทึกข้อความอวยพร (เก็บในเบราว์เซอร์)
+    const STORAGE_KEY = 'xmas_wish_note_v1';
+    const noteInput = document.getElementById('noteInput');
+    const notePreview = document.getElementById('notePreview');
+    const saveBtn = document.getElementById('saveBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    const savedNote = localStorage.getItem(STORAGE_KEY);
+    if (savedNote) {
+      notePreview.textContent = savedNote;
+      noteInput.value = savedNote;
+    }
+
+    saveBtn.addEventListener('click', () => {
+      const text = noteInput.value.trim();
+      if (!text) return;
+      localStorage.setItem(STORAGE_KEY, text);
+      notePreview.textContent = text;
+    });
+
+    clearBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      noteInput.value = '';
+      notePreview.textContent = 'ขอให้ปีนี้เป็นปีที่ใจดีกับเธอนะ ✦';
+    });
+
+    // Three.js Scene
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 2.5, 7);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.8;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.6);
+    keyLight.position.set(6, 10, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x9bc4ff, 1.1);
+    rimLight.position.set(-6, 4, -5);
+    scene.add(rimLight);
+
+    // หิมะตกเบาๆ
+    const snowCount = 500;
+    const snowPos = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 18;
+      snowPos[i * 3 + 1] = Math.random() * 14;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.8 });
+    const snow = new THREE.Points(snowGeo, snowMat);
+    scene.add(snow);
+
+    // โหลด .glb (รองรับ Draco)
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    function fitModelToView(object) {
+      const box = new THREE.Box3().setFromObject(object);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+      const scale = 3.6 / maxDim;
+      object.scale.setScalar(scale);
+
+      box.setFromObject(object);
+      box.getCenter(center);
+      object.position.sub(center);
+      object.position.y += 0.55; // ขยับขึ้นเล็กน้อยไม่ให้กล่องข้อความด้านล่างบัง
+
+      const fov = camera.fov * (Math.PI / 180);
+      const dist = (maxDim * scale) / (2 * Math.tan(fov / 2));
+      camera.position.set(0, 0.3, dist * 1.65);
+      controls.target.set(0, 0.2, 0);
+      controls.update();
+    }
+
+    gltfLoader.load(
+      MODEL_URL,
+      (gltf) => {
+        const model = gltf.scene;
+        scene.add(model);
+        fitModelToView(model);
+        setStatus('โหลด 3D สำเร็จ');
+      },
+      (xhr) => {
+        if (xhr.total > 0) {
+          setStatus(`กำลังโหลด ${Math.round((xhr.loaded / xhr.total) * 100)}%`);
+        }
+      },
+      (err) => {
+        console.error(err);
+        setStatus('โหลด .glb ไม่ได้ — เช็กชื่อไฟล์และ GitHub Pages', true);
+      }
+    );
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const pos = snowGeo.attributes.position.array;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] -= 0.025;
+        if (pos[i] < -4) pos[i] = 10;
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
